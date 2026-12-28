@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>idc: watch a programming language work</title>
+<meta name="description" content="A beginner’s guide to how programming languages work, told by running a small real one in your browser, one step at a time.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b6e45'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=d317477edf">
+</head>
+<body>
+<nav aria-label="Sections">
+  <a href="#top" class="brand">idc.</a>
+  <div><a href="#line">One line</a><a href="#lexing">Lexing</a><a href="#parsing">Parsing</a><a href="#evaluating">Evaluating</a><a href="#environments">Environments</a><a href="#surprises">Surprises</a><a href="#others">Other languages</a><a href="#why">Why it matters</a></div>
+</nav>
+
+<main>
+<header id="top">
+  <h1>How a computer runs the words you type</h1>
+  <p class="lede">A program is a text file. This page shows what happens between that text and the answer, using a small programming language called idc that I wrote in 2021. You don’t need to know how to code.</p>
+
+  <div class="printout" id="editor">
+    <div class="bar">
+      <label>Program <select data-programs></select></label>
+      <button id="run" class="go">Run</button>
+    </div>
+    <div class="sheet">
+      <div class="lines" id="editorLines" aria-hidden="true"></div>
+      <div class="typing">
+        <pre id="editorInk" aria-hidden="true"></pre>
+        <textarea id="source" aria-label="idc program" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"></textarea>
+      </div>
+    </div>
+    <div class="result"><h2 class="tag">What it prints</h2><pre id="output" aria-live="polite">Press Run.</pre></div>
+  </div>
+  <p class="note">This is the real idc, running in your browser. Change anything you like. Every section below follows the program you leave here.</p>
+
+  <details class="howto">
+    <summary>How to read idc</summary>
+    <p>Every statement ends with a period, like a sentence.</p>
+    <dl>
+      <div><dt><code>declare price as 20.</code></dt><dd>Remember 20 under the name <code>price</code>. A name with a value is called a <b>variable</b>.</dd></div>
+      <div><dt><code>displayln price.</code></dt><dd>Print it, then start a new line.</dd></div>
+      <div><dt><code>(price - 5)</code></dt><dd>Do some math. Math always goes in parentheses.</dd></div>
+      <div><dt><code>function(p) { … }</code></dt><dd>Make a <b>function</b>: a set of steps you can reuse. Here <code>p</code> stands for whatever you give it. The last thing it works out is its answer.</dd></div>
+      <div><dt><code>evaluate discount(price)</code></dt><dd>Run the function called <code>discount</code>, giving it <code>price</code>. This is called <b>calling</b> the function.</dd></div>
+      <div><dt><code>if n is &lt; 2 then { … }</code></dt><dd>Do the steps only when the test is true.</dd></div>
+      <div><dt><code>-- a note</code></dt><dd>A comment. It’s for people, and idc skips it.</dd></div>
+    </dl>
+  </details>
+</header>
+
+<section id="what">
+  <h2>What is a programming language?</h2>
+  <p>The chip inside a computer, its <b>processor</b>, only understands numbered instructions. They are very small ones, like “add these two numbers” or “copy this number over there”. A phone runs billions of them each second.</p>
+  <p>Almost nobody wants to write those by hand. A <b>programming language</b> is a set of rules for writing instructions as text that people can read. The text is called <b>source code</b>.</p>
+  <p>The processor can’t read that text, so every language needs a program that can. One kind is an <b>interpreter</b>: it reads your source code and carries out what it says. The idc interpreter is itself a program, about 3,000 lines long, written in an older language called C.</p>
+  <p>An interpreter like this one works in stages. Here they are on a single line.</p>
+</section>
+
+<section id="line">
+  <h2>One line, start to finish</h2>
+  <div class="scene">
+    <div class="stage" id="stage" data-at="0">
+      <svg aria-hidden="true"></svg>
+      <div id="codes" aria-hidden="true"></div>
+      <div id="printed" aria-hidden="true"><span class="tag">Printed</span><b>20</b></div>
+    </div>
+    <ol id="captions">
+      <li><h3>It arrives as characters</h3><p>To the computer, a text file is a row of numbers, one for each character. The letter <code>d</code> is 100 and a space is 32. Nothing here says “display” or “multiply” yet.</p></li>
+      <li><h3>Group the characters into words</h3><p>First, idc cuts the row into meaningful pieces. <code>displayln</code> is one piece. So is <code>4</code>, and so is each parenthesis. This stage is called <b>lexing</b>.</p></li>
+      <li><h3>Work out what belongs to what</h3><p>Next, it arranges the pieces into a <b>tree</b>. Each piece sits above the pieces it needs. The parentheses and the period have done their job, so they drop out. This is <b>parsing</b>.</p></li>
+      <li><h3>Solve it from the bottom up</h3><p>Now it can work. The <code>*</code> needs two numbers, but one of them is still a <code>+</code>. So the <code>+</code> goes first, and 2 and 3 become 5. This is <b>evaluating</b>.</p></li>
+      <li><h3>Keep going</h3><p>Now the <code>*</code> has both of its numbers. 4 times 5 is 20.</p></li>
+      <li><h3>Do what it says</h3><p>Only <code>displayln</code> is left, holding a 20. It prints it, and the program is finished.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="lexing">
+  <h2>Lexing: from characters to words</h2>
+  <p>The first stage reads the text from left to right and cuts it into pieces called <b>lexemes</b>. You may also see them called tokens. You do the same thing when you read: you see words, and barely notice the letters.</p>
+  <p>Spaces and comments help mark where pieces end, and then they’re thrown away.</p>
+  <div class="panel" id="lexPanel">
+    <div class="bar"><label>Program <select data-programs></select></label><button id="lexPlay">Watch it read</button></div>
+    <div class="split">
+      <div><pre class="code" id="lexSource" tabindex="0" aria-label="Source code"></pre></div>
+      <div>
+        <p class="legend"><span class="k-key">Words idc knows</span><span class="k-name">Names you chose</span><span class="k-value">Values</span><span class="k-punct">Symbols</span></p>
+        <div class="chips" id="chips"></div>
+      </div>
+    </div>
+    <p id="lexNote" class="say" aria-live="polite"></p>
+  </div>
+  <p>This stage has no idea whether the program makes sense. It would happily cut up <code>displayln displayln 7 7.</code> and pass it along.</p>
+
+  <h3>A space can change the meaning</h3>
+  <p>A lexer has to make choices. When idc sees a minus sign with a digit right after it, it always reads a negative number. Usually that’s what you want. Compare these:</p>
+  <div class="pair" id="minus"></div>
+  <p>In the second one, idc sees the number 5 followed by the number −2, with nothing between them to say what to do. Most languages treat the minus as its own piece and sort it out in the next stage.</p>
+</section>
+
+<section id="parsing">
+  <h2>Parsing: from words to a tree</h2>
+  <p>A list of words isn’t enough. “Dog bites man” and “man bites dog” have the same words. What matters is how they fit together.</p>
+  <p>The rules for how pieces may fit together are a language’s <b>grammar</b>. In idc, one of the rules is: <em>the word <code>declare</code>, then a name, then <code>as</code>, then a value, then a period.</em> The <b>parser</b> goes through the lexemes, matches them to rules like that, and builds a tree as it goes. (In idc these two stages take turns: the parser asks the lexer for one more lexeme whenever it needs one.)</p>
+  <div class="panel" id="parsePanel">
+    <div class="bar"><label>Program <select data-programs></select></label></div>
+    <div id="parseBody">
+      <div class="tabs" id="statements" role="group" aria-label="Statements"></div>
+      <pre class="code" id="parseSource" tabindex="0" aria-label="The chosen statement"></pre>
+      <div class="treebox" id="tree" tabindex="0" aria-label="Parse tree"></div>
+      <p class="note">Tap any part of the tree to see the text it came from.</p>
+      <details><summary>See the tree the way idc prints it</summary><p>This is the output of idc’s own <code>--debug</code> option for the whole program. The tree above leaves out some of its bookkeeping.</p><pre class="code tall" id="rawTree" tabindex="0"></pre></details>
+    </div>
+    <p id="parseError" class="say" hidden></p>
+  </div>
+
+  <h3>The shape decides the answer</h3>
+  <p>What is <code>10 - 4 - 3</code>? School says to go left to right, which gives 3. When I designed idc I had it group math from the right, so it works out <code>4 - 3</code> first.</p>
+  <div class="pair" id="shapes"></div>
+  <p>Same text, different tree, different answer. idc also has no “multiply before you add” rule: <code>(2 * 3 + 4)</code> gives <span id="precedence">14</span>, where most languages say 10. Grouping from the right is easier to build. Matching what people learned in school takes extra work in the parser, and nearly every popular language does that work.</p>
+
+  <h3>When the text breaks the rules</h3>
+  <p>If the lexemes don’t fit any rule, the parser stops. This is a <b>syntax error</b>. Break this program and see what idc says:</p>
+  <div class="panel" id="breaker"></div>
+  <p>The parser reports where it got stuck, which isn’t always where you slipped. That’s why a missing symbol on one line often gets blamed on the next one.</p>
+</section>
+
+<section id="evaluating">
+  <h2>Evaluating: doing what it says</h2>
+  <p>Now idc walks the tree. At each point it asks “what is this?” and then does the matching job: do the math, look up a name, print something. If a part needs an answer from below it, idc goes down and gets that first.</p>
+  <p>Step through your program. The text being worked on lights up, and the names it knows are listed beside it.</p>
+  <div class="panel stepper" id="mainStepper"></div>
+  <p>That’s all this kind of interpreter is: one function in the C code, called <code>evaluate</code>, that handles about twenty kinds of tree pieces and calls itself for the parts underneath.</p>
+</section>
+
+<section id="environments">
+  <h2>Environments: how names find their values</h2>
+  <p>When a program says <code>price</code>, something has to know that it means 20. idc keeps names and values in lists called <b>environments</b>. There is one for the whole program, called <b>Global</b>, and every function call gets a new one of its own.</p>
+  <p>Each environment also points to a <b>parent</b>. If a name isn’t in the current list, idc looks in the parent, then the parent’s parent, until it finds the name or runs out of places to look.</p>
+
+  <h3>A function that calls itself</h3>
+  <p>In this program, <code>fact(4)</code> multiplies 4 by <code>fact(3)</code>, which needs <code>fact(2)</code>, and so on. This is called <b>recursion</b>. It sounds like it would get tangled, because every call uses the name <code>n</code>. Watch what keeps them apart.</p>
+  <div class="panel stepper" data-program="factorial" data-from="4"></div>
+  <p>Each call has its own list with its own <code>n</code>. The earlier calls wait, with their values safe, until the one they need is done.</p>
+
+  <h3>A function that remembers</h3>
+  <p>Here, <code>makeCounter</code> makes a function and hands it back. Then <code>makeCounter</code> is finished, so you might expect its <code>count</code> to be gone.</p>
+  <div class="panel stepper" data-program="counter" data-from="3"></div>
+  <p>It isn’t gone. A function remembers the environment it was made in, and carries that link wherever it goes. A function together with its remembered environment is called a <b>closure</b>. Counters <code>a</code> and <code>b</code> were made in different calls, so each has its own <code>count</code>.</p>
+  <p>If you’ve ever clicked a button on a web page and seen a number go up, there’s a good chance a closure was holding that number.</p>
+</section>
+
+<section id="surprises">
+  <h2>Surprises in the machine</h2>
+  <p>Running the original 2021 code for this page turned up a few places where it does something you might not expect. Bugs like these are common in first interpreters, and each one shows how a small choice inside the interpreter becomes a rule of the language.</p>
+  <div id="cards"></div>
+</section>
+
+<section id="others">
+  <h2>What bigger languages do differently</h2>
+  <p>Python, Java, JavaScript and C all have a lexer and a parser much like the ones above. They differ mostly in what happens after the tree.</p>
+
+  <h3>Translate it first: compilers and bytecode</h3>
+  <p>idc walks its tree again every time a line runs. A <b>compiler</b> translates the program into another form ahead of time, so the running part has less to do. Here is one small calculation, <code>(a + b) * 2</code>, in three forms.</p>
+  <div class="trio">
+    <figure><h4>Walk the tree</h4><div id="trioTree"></div><figcaption><b>idc.</b> Visit each piece, look up each name, and work out what to do every time.</figcaption></figure>
+    <figure><h4>Bytecode</h4><pre>LOAD_FAST  a, b
+BINARY_OP  +
+LOAD_SMALL_INT  2
+BINARY_OP  *
+RETURN_VALUE</pre><figcaption><b>Python.</b> A short, flat list of simple instructions for an imaginary computer. The program that carries them out is called a <b>virtual machine</b>.</figcaption></figure>
+    <figure><h4>Machine code</h4><pre>add  w8, w1, w0
+lsl  w0, w8, #1
+ret</pre><figcaption><b>C.</b> The processor’s own instructions. The compiler even replaced “times 2” with a cheaper move: shifting the digits over by one place.</figcaption></figure>
+  </div>
+  <p class="note">Real output from Python 3.15 (lightly tidied) and Apple’s C compiler for an M-series Mac.</p>
+  <p>Machine code is the fastest, but it’s made for one kind of processor. Bytecode is slower and runs anywhere its virtual machine does. Java and Python both use it.</p>
+
+  <h3>Translate it while it runs: JIT</h3>
+  <p>A <b>just-in-time compiler</b>, or <b>JIT</b>, does both. It starts the program quickly from bytecode, notices which parts run over and over, and turns those into machine code on the spot. Your browser does this with JavaScript.</p>
+  <p>You can measure the difference. This runs the same function, written in idc and in JavaScript, on your own device. It works out the 22nd Fibonacci number, a sequence where each number is the sum of the two before it. It does that the slow way, with 35,421 function calls.</p>
+  <div class="panel" id="race">
+    <button id="raceGo">Race them</button>
+    <div class="lanes" hidden>
+      <div><span>idc</span><i><b></b></i><output></output></div>
+      <div><span>JavaScript</span><i><b></b></i><output></output></div>
+    </div>
+    <p class="say" aria-live="polite"></p>
+  </div>
+  <p>The JIT is only part of the gap. idc also compares names letter by letter on every lookup and sets aside new memory at nearly every step. That keeps the code simple, and it makes it slow.</p>
+
+  <h3>Check it before it runs: types</h3>
+  <p>A value’s <b>type</b> is what kind of thing it is, such as a number or a piece of text. idc only notices a mix-up when it reaches that line:</p>
+  <div class="panel" id="typeDemo"></div>
+  <p>The first message had already been printed. If that had been “card charged”, you’d have a problem. Languages like Java, Rust and TypeScript include a <b>type checker</b>, which reads the whole program first and refuses mix-ups like this before anything runs. The price is that you often have to spell out what type each thing is.</p>
+
+  <h3>Clean up after it: garbage collection</h3>
+  <p>Every value takes up memory. idc sets aside new memory at almost every step and never gives any back. Move the slider to see what that costs.</p>
+  <div class="panel" id="memory">
+    <label for="fibN">Fibonacci number to work out: <output id="fibLabel">15</output></label>
+    <input id="fibN" type="range" min="5" max="25" value="15">
+    <p class="figures"><span><b id="memSteps"></b> evaluations</span><span><b id="memBytes"></b> of memory used</span><span><b>0</b> bytes given back</span></p>
+    <p class="say" id="memNote" aria-live="polite"></p>
+  </div>
+  <p>One of the original example programs asks for the 40th. Going by measurements of smaller ones, it would need roughly 270 gigabytes, so on an ordinary computer it never finishes. You can pick <em>recursion.idc</em> at the top of the page and watch it run out.</p>
+  <p>Most languages today have a <b>garbage collector</b>. It finds values the program has no way to reach anymore and reuses their space. In C, the programmer has to give memory back by hand, and mistakes there are a major source of security holes. Rust works out when to free memory while it compiles, so it needs no collector.</p>
+</section>
+
+<section id="why">
+  <h2>Why it matters now</h2>
+  <p>Few people will ever write a language that others use. The ideas turn up anyway.</p>
+  <ul class="uses">
+    <li><b>Error messages make more sense.</b> A syntax error came from the parser, so nothing ran. “Not defined” came from an environment lookup, so the program did run, up to that line.</li>
+    <li><b>Small languages are everywhere.</b> Spreadsheet formulas, database searches and web page styles are all text that gets cut up, turned into a tree and carried out.</li>
+    <li><b>Tools read code this way.</b> Editors that color your code, rename things safely or underline mistakes use the same lexers and parsers.</li>
+    <li><b>AI writes a lot of code now.</b> It still goes through these same stages when it runs. Knowing them helps you judge what a program will really do.</li>
+  </ul>
+  <p>This page is an example too. idc’s C code was compiled to <b>WebAssembly</b>, a kind of bytecode that browsers can run. Your browser then turned that into machine code for your device. So when you pressed Run, one language was running inside another, inside a third.</p>
+  <h3>Go further</h3>
+  <p>All of idc is on <a href="https://github.com/david-shortman/idc-lang">GitHub</a>, and it’s short enough to read in an afternoon. To build your own, the free online book <a href="https://craftinginterpreters.com">Crafting Interpreters</a> by Robert Nystrom walks through two complete ones.</p>
+</section>
+</main>
+<footer><p>idc was written in February 2021. This page was made in 2026 and runs the original interpreter code.</p></footer>
+
+<script src="idc-wasm.js?v=d317477edf"></script>
+<script src="examples.js?v=d317477edf"></script>
+<script src="programs.js?v=d317477edf"></script>
+<script src="idc.js?v=d317477edf"></script>
+<script src="app.js?v=d317477edf"></script>
+</body>
+</html>
