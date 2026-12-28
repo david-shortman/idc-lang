@@ -14,6 +14,23 @@ idc executes `.idc` files by
 
 Evaluation occurs in environments defined similarly to Scheme-like languages.
 
+## See it work
+
+The [docs](./docs) folder is a website that explains how a programming language works by running this one. You can edit a program, watch it get lexed and parsed, and step through its evaluation while the environments change.
+
+To view it, open `docs/index.html` in a browser. There is nothing to install or build.
+
+The page runs the C code in `src`, compiled to WebAssembly. After changing the C, the examples or anything in `docs`:
+
+```
+./web/build.sh          # rebuilds the browser version
+make
+node web/check.mjs      # checks it against the native build
+python3 web/stamp.py    # makes browsers fetch the new files
+```
+
+Building needs a `clang` that can target WebAssembly and `wasm-ld`, which comes with Rust or LLVM's lld.
+
 ## Usage
 
 <small>Examples are available in the [examples directory](./examples)</small>
